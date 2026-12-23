@@ -1,14 +1,23 @@
 package io.security.springsecuritylegacy;
 
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationFailureHandler;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+
+import java.io.IOException;
 
 @EnableWebSecurity
 @Configuration
@@ -25,12 +34,37 @@ public class SecurityConfig {
      *   HttpSecurity 의 최종 목적 SecurityFilterChain 생성
      *   WebSecurity  의 최종 목적 FilterChainProxy 생성
     * */
+
+    /**
+     * 폼 인증 흐름
+     * 클라이언트 요청 -> 권한 검사 필터(AuthorizationFilter) -> 접근 예외 발생(AccessDeniedException)
+     * -> 예외 처리 필터(ExceptionTranslationFilter) -> 인증 시작(AuthenticationEntryPoint) -> 로그인 페이지
+     * */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
         http.authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
                         // 인증이 안된 사용자 Form 로그인 방식
-                        .formLogin(Customizer.withDefaults());
+                        .formLogin(form -> {
+                            form
+                                    //.loginPage("/loginPage")                                  // 사용자 정의 로그인 페이지로 전환, 기본 로그인페이지 무시
+                                    .loginProcessingUrl("/loginProc")                           // 사용자 이름과 비밀번호를 검증할 URL 지정(Form action)
+                                    .defaultSuccessUrl("/", true)      // 로그인 성공 이후 이동 페이지, alwaysUse가 true이면 무조건 지정된 위치로 이동(기본은 false)
+                                                                                                // 인증전에 보안이 필요한 페이지를 방문하다가 인증에 성공한 경우이면 이전 위치로 리다이렉트 됨
+                                    .failureUrl("/failed")                   //인증에 실패할 경우 사용자에게 보내질 URL을 지정,기본값은 /login?error 이다
+                                    .usernameParameter("userId")
+                                    .passwordParameter("passwd")
+                                    // 핸들러를 지정하면 defaultSuccessUrl, failureUrl 보다 우선시 된다.
+                                    .successHandler((request, response, authentication) -> {
+                                        System.out.println("authentication : " + authentication);
+                                        response.sendRedirect("/home");
+                                    })
+                                    .failureHandler((request, response, exception) -> {
+                                        System.out.println("exception : " + exception.getMessage());
+                                        response.sendRedirect("/login");
+                                    })
+                                    .permitAll();   // failureUrl(), loginPage(), loginProcessingUrl() 에 대한 URL 에 모든 사용자의 접근을 허용 함
+                        });
         return http.build();
     }
 

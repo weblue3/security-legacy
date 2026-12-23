@@ -2,8 +2,8 @@ spring:
   application:
     name: SpringSecurityLegacy
   # \uC2DC\uD050\uB9AC\uD2F0 \uC0AC\uC6A9\uC790 \uC815\uBCF4 \uB4F1\uB85D
-  security:
-    user:
-      name: user
-      password: 1111
-      roles: USER
+#  security:
+#    user:
+#      name: user
+#      password: 1111
+#      roles: USER
